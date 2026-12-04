@@ -20,7 +20,7 @@ The maintainer plans interactively; an AI Loop Session consumes the queue and on
 
 Resuming after a handoff, a reboot, or a week away is always the same command: `/factory`. With no argument, it works out the next step itself: it adopts an unstamped repo, migrates an old stamp, or works the whole Queue. `/factory <milestone>` scopes the Queue to one milestone.
 
-`PROTOCOL.md` is the full Loop Session spec; the `/factory` skill executes it (source in `skills/factory/`, shipped as part of the Factory plugin).
+`PROTOCOL.md` is the Loop Session spec, with the sections a session needs only sometimes split out into `protocol/*.md` and read on demand; the `/factory` skill executes it (source in `skills/factory/`, shipped as part of the Factory plugin).
 
 ## New project
 
@@ -41,7 +41,7 @@ Run `/factory-adopt` inside the repo. It will:
 
 ## Already stamped, out of date
 
-Run `/factory-migrate` inside the repo. A repo stamped by an older Factory — the legacy v1 stamp (an adapter doc with a `Factory loop operations` section, no `.factory/config.json`), or a v2 stamp below the plugin's current version — is migrated, not re-adopted. The skill detects the stamp, builds one combined plan for every pending step, shows one diff, and takes one approval. The v1-to-v2 step reads the tracker off the old adapter doc's title for one-tap confirmation and asks only what the old stamp cannot answer: merge policy and attack surface. The v2-to-v3 step renames `CONTEXT.md` to `GLOSSARY.md`, the name upstream skills now read, and asks nothing. Preflight names this skill whenever it finds a stale stamp. `/factory` routes into it in the same session, and the one-diff approval still applies. `PROTOCOL.md`, "Migration", is the contract.
+Run `/factory-migrate` inside the repo. A repo stamped by an older Factory — the legacy v1 stamp (an adapter doc with a `Factory loop operations` section, no `.factory/config.json`), or a v2 stamp below the plugin's current version — is migrated, not re-adopted. The skill detects the stamp, builds one combined plan for every pending step, shows one diff, and takes one approval. The v1-to-v2 step reads the tracker off the old adapter doc's title for one-tap confirmation and asks only what the old stamp cannot answer: merge policy and attack surface. The v2-to-v3 step renames `CONTEXT.md` to `GLOSSARY.md`, the name upstream skills now read, and asks nothing. The v3-to-v3.1 step replaces an unedited GitHub adapter doc with the current template (a one-call Queue listing that also reads GitHub's native issue dependencies), and asks nothing. Preflight names this skill whenever it finds a stale stamp. `/factory` routes into it in the same session, and the one-diff approval still applies. `PROTOCOL.md`, "Migration", is the contract.
 
 ## Conventions all projects share
 

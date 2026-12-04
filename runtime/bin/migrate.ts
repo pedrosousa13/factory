@@ -118,13 +118,16 @@ function main(): void {
 
     const repoVersion = repoVersionOf(preState);
     const chain = repoVersion === null ? [] : pendingSteps(repoVersion, STAMP_VERSION);
-    // A v1 repo's chain now carries both steps combined (v1-to-v2 AND
-    // v2-to-v3) into the one plan below — mkV1Repo's fixture copies this
-    // repo's own files as they stood before any migration shipped, so it is
-    // the real-world shape a genuine v1 repo presents today, not v1-to-v2
-    // alone.
+    // A v1 repo's chain now carries every step combined (v1-to-v2,
+    // v2-to-v3 AND v3-to-v3.1) into the one plan below — mkV1Repo's fixture
+    // copies this repo's own files as they stood before any migration
+    // shipped, so it is the real-world shape a genuine v1 repo presents
+    // today, not v1-to-v2 alone.
     const chainOk =
-      chain.length === 2 && chain.some((s) => s.k === "v1-to-v2") && chain.some((s) => s.k === "v2-to-v3");
+      chain.length === 3 &&
+      chain.some((s) => s.k === "v1-to-v2") &&
+      chain.some((s) => s.k === "v2-to-v3") &&
+      chain.some((s) => s.k === "v3-to-v3.1");
     steps.push(step("pendingSteps", chain.map((s) => s.k).join(",") || "none", chainOk));
 
     // ── step 2: plan the migration — this repo's own template, rendered with

@@ -39,7 +39,10 @@ import { compareStamp } from "./preflight";
 /** One entry in the migration chain (PROTOCOL.md "## Migration", "Steps"): v1 to v2,
  * v2 to v3, and beyond as later slices define them. `version` is the
  * stampVersion the step brings the repo to. */
-export type MigrationStep = { k: "v1-to-v2"; version: string } | { k: "v2-to-v3"; version: string };
+export type MigrationStep =
+  | { k: "v1-to-v2"; version: string }
+  | { k: "v2-to-v3"; version: string }
+  | { k: "v3-to-v3.1"; version: string };
 
 // A step's `version` is a literal on purpose. The rule "never hardcode
 // 2.0.0 — STAMP_VERSION is the single source of truth" is about the version
@@ -54,6 +57,7 @@ export type MigrationStep = { k: "v1-to-v2"; version: string } | { k: "v2-to-v3"
 const ALL_STEPS: MigrationStep[] = [
   { k: "v1-to-v2", version: "2.0.0" },
   { k: "v2-to-v3", version: "3.0.0" },
+  { k: "v3-to-v3.1", version: "3.1.0" },
 ];
 
 /**
@@ -237,6 +241,13 @@ export interface MigrationPlanInput {
    * harmless when no v2-to-v3 step is pending and simply plans no rename
    * when one is. */
   glossaryFiles?: GlossaryFacts;
+  /** v3-to-v3.1's input: the adapter template as the previous stamp version
+   * (3.0.0) rendered it for this repo, placeholders filled. When the repo's
+   * doc is byte-identical to it, the maintainer never edited the doc, so the
+   * step can replace it with the new template without the three-way choice
+   * an edited doc gets. Omitted means "unknown", and the section rules
+   * decide as before. */
+  previousRenderedAdapterDoc?: string;
 }
 
 export interface MigrationPlan {
@@ -266,6 +277,13 @@ export interface MigrationPlan {
    * `writesConfig` false and `renames` empty — see both above. Empty in
    * every other case. */
   glossaryBlocks: GlossaryBlock[];
+  /** v3-to-v3.1's template update: the new rendered adapter doc, when the
+   * repo's doc is the unedited previous template — the host writes it in
+   * place of the doc, as a plain template update inside the one diff. Null
+   * when no v3-to-v3.1 step is pending, when the doc already matches, when
+   * the previous template is unknown, or when the maintainer edited the doc
+   * (that case keeps `docDiff`'s verdict and its three-way choice). */
+  templateUpdate: string | null;
 }
 
 // `docDiff: "matches"` here is asserted, not computed: with no pending step
@@ -282,6 +300,7 @@ const NOTHING_PENDING: MigrationPlan = {
   writesConfig: false,
   renames: [],
   glossaryBlocks: [],
+  templateUpdate: null,
 };
 
 /**
@@ -297,6 +316,7 @@ export function planMigration(steps: MigrationStep[], input: MigrationPlanInput)
   // "nothing pending".
   let hasV1ToV2 = false;
   let hasV2ToV3 = false;
+  let hasV3ToV31 = false;
   for (const step of steps) {
     // Switched on the tag in a local, not on `step` itself: MigrationStep is
     // a genuine union now, so TypeScript already narrows `step` in a
@@ -311,13 +331,16 @@ export function planMigration(steps: MigrationStep[], input: MigrationPlanInput)
       case "v2-to-v3":
         hasV2ToV3 = true;
         break;
+      case "v3-to-v3.1":
+        hasV3ToV31 = true;
+        break;
       default: {
         const unhandled: never = tag;
         throw new Error(`planMigration: unhandled migration step "${String(unhandled)}"`);
       }
     }
   }
-  if (!hasV1ToV2 && !hasV2ToV3) return NOTHING_PENDING;
+  if (!hasV1ToV2 && !hasV2ToV3 && !hasV3ToV31) return NOTHING_PENDING;
 
   const docDiff = diffDoc(input.adapterDoc, input.renderedAdapterDoc);
   const retrofittedDoc = docDiff.k === "missing-sections" ? applyMissing(input.adapterDoc, docDiff.missing) : null;
@@ -347,6 +370,13 @@ export function planMigration(steps: MigrationStep[], input: MigrationPlanInput)
     writesConfig: blocks.length === 0,
     renames,
     glossaryBlocks: blocks,
+    templateUpdate:
+      hasV3ToV31 &&
+      docDiff.k !== "matches" &&
+      input.previousRenderedAdapterDoc !== undefined &&
+      input.adapterDoc === input.previousRenderedAdapterDoc
+        ? input.renderedAdapterDoc
+        : null,
   };
 }
 
