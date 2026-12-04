@@ -24,6 +24,12 @@ inline copy of it.
 | `templates/stamp/docs/agents/domain.md`               | `docs/agents/domain.md`             |
 | `templates/stamp/gitignore`                           | `.gitignore`                        |
 
+`templates/previous/<version>/` keeps a template as an older stamp version
+shipped it, for migration only: a repo whose document is byte-identical to
+that older rendering was never edited, so `/factory-migrate` can replace it
+with the current template without asking (see its v3-to-v3.1 step). Nothing
+is copied from there into a Project repo, and nothing there is ever edited.
+
 `templates/stamp/gitignore` has no leading dot on purpose — a dotfile inside
 the templates tree is easy to miss, and some copy operations skip hidden
 files. The skill writes its contents to `.gitignore` in the target repo.

@@ -56,17 +56,25 @@ How the loop talks to this tracker.
 // ───── pendingSteps
 
 test("pendingSteps returns v1-to-v2 AND v2-to-v3 when the repo is at v1 — one combined chain, not just the first step", () => {
-  // Both step targets are literal (2.0.0, 3.0.0), fixed historical facts —
-  // not STAMP_VERSION, even though STAMP_VERSION happens to equal the
-  // second one today.
+  // Every step target is literal (2.0.0, 3.0.0, 3.1.0), a fixed historical
+  // fact — not STAMP_VERSION, even though STAMP_VERSION happens to equal the
+  // last one today.
   expect(pendingSteps("1.0.0", STAMP_VERSION)).toEqual([
     { k: "v1-to-v2", version: "2.0.0" },
     { k: "v2-to-v3", version: "3.0.0" },
+    { k: "v3-to-v3.1", version: "3.1.0" },
   ]);
 });
 
-test("pendingSteps offers a 2.0.0 repo exactly the v2-to-v3 step against the current plugin", () => {
-  expect(pendingSteps("2.0.0", STAMP_VERSION)).toEqual([{ k: "v2-to-v3", version: "3.0.0" }]);
+test("pendingSteps offers a 2.0.0 repo the v2-to-v3 and v3-to-v3.1 steps against the current plugin", () => {
+  expect(pendingSteps("2.0.0", STAMP_VERSION)).toEqual([
+    { k: "v2-to-v3", version: "3.0.0" },
+    { k: "v3-to-v3.1", version: "3.1.0" },
+  ]);
+});
+
+test("pendingSteps offers a 3.0.0 repo exactly the v3-to-v3.1 step against the current plugin", () => {
+  expect(pendingSteps("3.0.0", STAMP_VERSION)).toEqual([{ k: "v3-to-v3.1", version: "3.1.0" }]);
 });
 
 test("pendingSteps offers a 2.0.0 repo nothing against a plugin older than v2-to-v3's target", () => {
@@ -448,4 +456,58 @@ test("renderStampBump's output parses as a valid config", () => {
   expect(result.ok).toBe(true);
   if (!result.ok) throw new Error("unreachable");
   expect(result.config.stampVersion).toBe(STAMP_VERSION);
+});
+
+// ───── planMigration: v3-to-v3.1's adapter template update
+
+const V3_TO_V31: MigrationStep[] = [{ k: "v3-to-v3.1", version: "3.1.0" }];
+const OLD_TEMPLATE = LINEAR_V1_DOC;
+const NEW_TEMPLATE = LINEAR_V1_DOC.replace("How the loop talks to this tracker.", "How the loop talks to this tracker, in one listing.");
+
+test("v3-to-v3.1 replaces an adapter doc that is the unedited previous template, asking nothing", () => {
+  const plan = planMigration(V3_TO_V31, {
+    adapterDoc: OLD_TEMPLATE,
+    renderedAdapterDoc: NEW_TEMPLATE,
+    previousRenderedAdapterDoc: OLD_TEMPLATE,
+  });
+  expect(plan.templateUpdate).toBe(NEW_TEMPLATE);
+  expect(plan.questions).toEqual([]);
+  expect(plan.writesConfig).toBe(true);
+});
+
+test("v3-to-v3.1 leaves an edited adapter doc to the maintainer's three-way choice", () => {
+  const edited = OLD_TEMPLATE + "\nA line the maintainer added.\n";
+  const plan = planMigration(V3_TO_V31, {
+    adapterDoc: edited,
+    renderedAdapterDoc: NEW_TEMPLATE,
+    previousRenderedAdapterDoc: OLD_TEMPLATE,
+  });
+  expect(plan.templateUpdate).toBeNull();
+  expect(plan.docDiff.k).toBe("other-difference");
+  expect(plan.writesConfig).toBe(true);
+});
+
+test("v3-to-v3.1 is idempotent: a doc already at the new template needs nothing", () => {
+  const plan = planMigration(V3_TO_V31, {
+    adapterDoc: NEW_TEMPLATE,
+    renderedAdapterDoc: NEW_TEMPLATE,
+    previousRenderedAdapterDoc: OLD_TEMPLATE,
+  });
+  expect(plan.templateUpdate).toBeNull();
+  expect(plan.docDiff).toEqual({ k: "matches" });
+});
+
+test("v3-to-v3.1 without a previous template falls back to the section rules", () => {
+  const plan = planMigration(V3_TO_V31, { adapterDoc: OLD_TEMPLATE, renderedAdapterDoc: NEW_TEMPLATE });
+  expect(plan.templateUpdate).toBeNull();
+  expect(plan.docDiff.k).toBe("other-difference");
+});
+
+test("templateUpdate is null when no v3-to-v3.1 step is pending, even if the doc equals the previous template", () => {
+  const plan = planMigration([{ k: "v2-to-v3", version: "3.0.0" }], {
+    adapterDoc: OLD_TEMPLATE,
+    renderedAdapterDoc: NEW_TEMPLATE,
+    previousRenderedAdapterDoc: OLD_TEMPLATE,
+  });
+  expect(plan.templateUpdate).toBeNull();
 });

@@ -1,6 +1,6 @@
 ---
 name: factory-migrate
-description: Carry a repo already stamped for the Factory loop — a legacy v1 stamp, or a v2 stamp older than the plugin's current version — to the plugin's current `stampVersion`, per `PROTOCOL.md`'s "## Migration" section. Detects the stamp without changing anything, builds one combined plan for every pending step (the v1-to-v2 step detects the issue tracker from the legacy adapter doc's H1 and offers it for one-tap confirmation, then asks merge policy and attack surface fresh with a researched recommendation but no silent default; the v2-to-v3 step renames CONTEXT.md to GLOSSARY.md, substitutes the name in the stamp docs, asks nothing, and blocks on a glossary conflict or a multi-context repo), shows one diff — every drifted template-mapped file, the adapter document among them, plus the `config.json` it will write (a v1 repo gets the four stamp fields; a 2.0.0 repo keeps its config with only `stampVersion` bumped) — for one approval, then writes the documents first and `config.json` last, and verifies them against disk with a full preflight run. Use when the user runs /factory-migrate inside a repo whose stamp is legacy v1 or an older v2 version.
+description: Carry a repo already stamped for the Factory loop — a legacy v1 stamp, or a v2 stamp older than the plugin's current version — to the plugin's current `stampVersion`, per `PROTOCOL.md`'s "## Migration" section. Detects the stamp without changing anything, builds one combined plan for every pending step (the v1-to-v2 step detects the issue tracker from the legacy adapter doc's H1 and offers it for one-tap confirmation, then asks merge policy and attack surface fresh with a researched recommendation but no silent default; the v2-to-v3 step renames CONTEXT.md to GLOSSARY.md, substitutes the name in the stamp docs, asks nothing, and blocks on a glossary conflict or a multi-context repo; the v3-to-v3.1 step replaces an unedited GitHub adapter document with the new template and asks nothing), shows one diff — every drifted template-mapped file, the adapter document among them, plus the `config.json` it will write (a v1 repo gets the four stamp fields; a 2.0.0 repo keeps its config with only `stampVersion` bumped) — for one approval, then writes the documents first and `config.json` last, and verifies them against disk with a full preflight run. Use when the user runs /factory-migrate inside a repo whose stamp is legacy v1 or an older v2 version.
 ---
 
 # /factory-migrate — carry a stamped repo to the current version
@@ -73,12 +73,13 @@ before asking anything a blocked run would throw away.
 ## Build the combined plan
 
 Take every pending step found above, oldest first, and build one plan
-that covers all of them — never a separate plan per step. Two steps are
-registered: v1-to-v2 (version 2.0.0) and v2-to-v3 (version 3.0.0). A step
-is pending when its version is newer than the repo's and no newer than the
-plugin's. A legacy v1 repo counts as 1.0.0, so it takes both steps. A
-2.0.0 repo takes v2-to-v3 only. Both steps fold into the same single diff
-below.
+that covers all of them — never a separate plan per step. Three steps are
+registered: v1-to-v2 (version 2.0.0), v2-to-v3 (version 3.0.0), and
+v3-to-v3.1 (version 3.1.0). A step is pending when its version is newer
+than the repo's and no newer than the plugin's. A legacy v1 repo counts as
+1.0.0, so it takes all three. A 2.0.0 repo takes v2-to-v3 and v3-to-v3.1.
+A 3.0.0 repo takes v3-to-v3.1 only. Every step folds into the same single
+diff below.
 
 **The v1-to-v2 step asks only what the old stamp cannot answer**
 (`PROTOCOL.md`'s "## Migration"). It runs only on a legacy v1 repo, which
@@ -153,9 +154,34 @@ Otherwise the step plans three things:
   `merge.method` included. When v1-to-v2 runs in the
   same plan, its freshly written config simply carries the current version.
 
+**The v3-to-v3.1 step updates the adapter document, and asks nothing
+when the maintainer never edited it** (`PROTOCOL.md`'s "## Migration").
+Version 3.1.0 changed the GitHub adapter template: Queue listing is one
+call that orders the candidates and marks the blocked ones, Blocking also
+reads GitHub's native issue dependencies, and a new **Answered Parks**
+call reports every answered `needs-info` issue at once. The Linear
+template did not change.
+
+Render the current template for this repo's tracker, as the v1-to-v2 step
+does, and also render the 3.0.0 template from
+`${CLAUDE_PLUGIN_ROOT}/templates/previous/3.0.0/issue-tracker-<tracker>.md`
+with the same values, where that file exists. Then compare
+`docs/agents/issue-tracker.md` to both:
+
+- **Byte-identical to the current rendering** → nothing to do.
+- **Byte-identical to the 3.0.0 rendering** → the maintainer never edited
+  it. Show the current rendering in the one diff below as a template
+  update, and write it with the other documents. Offer no keep-mine
+  choice: there are no local edits to keep.
+- **Anything else** (an edited document, or no 3.0.0 file for this
+  tracker) → classify it by the adopt skill's section rules, the same as
+  the v1-to-v2 step does, with the three choices under "One diff, one
+  approval" for an `other-difference` verdict.
+
 **The adapter document is not the only stamp file** — for the v1-to-v2
-step. A 2.0.0 repo skips this template retrofit: v3 changed no template
-beyond the substitution above. `templates/README.md`'s
+step. A 2.0.0 or 3.0.0 repo skips this retrofit for the other files: v3
+changed no template beyond the substitution above, and v3.1 changed only
+the adapter document. `templates/README.md`'s
 file mapping also maps `AGENTS.md`, `docs/agents/triage-labels.md`, and
 `.gitignore` into the repo, and an old stamp drifts on those exactly as it
 drifts on the adapter document. A run that retrofits the adapter document
