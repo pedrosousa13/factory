@@ -43,23 +43,42 @@ bullet per row. A `/factory` Loop Session needs every one of them.
 - **Reachability**: `gh auth status` resolves the `gh` CLI and confirms it
   is authenticated; `gh repo view pedrosousa13/factory --json name` confirms the
   **pedrosousa13/factory** repo exists and is visible to this account.
-- **Queue listing**: `gh issue list -R pedrosousa13/factory --state open --label
-  ready-for-agent --milestone <n-or-title> --limit 500 --json
-  number,title,labels,milestone,createdAt`. `--milestone` accepts either a
-  milestone number or its title; drop the flag entirely for an unscoped
-  run. `--limit` is not optional: `gh issue list` fetches 30 by default, so
-  a Queue longer than that loses everything past the cap with no error, and
-  because the order below is applied to whatever came back, the issue that
-  should have been picked can simply be absent. Unstarted means the issue
-  does **not** carry `in-progress` — GitHub has no started state, so the
-  label stands in for one (see "Where a label is weaker than a field"
-  below). Treat the result as a set of candidates to confirm, not as fact:
-  the listing lags label writes, and each candidate is re-checked
-  individually before it is picked.
+- **Queue listing**: one listing returns every candidate already ordered,
+  with its milestone and whether anything blocks it, so no per-candidate
+  view is needed to walk the Queue:
+
+  ```sh
+  open=$(gh api --paginate "repos/pedrosousa13/factory/issues?state=open&per_page=100" --jq '.[].number' | jq -s .)
+  gh api --paginate "repos/pedrosousa13/factory/issues?state=open&labels=ready-for-agent&per_page=100" | jq -s -r --argjson open "$open" '
+    add | map(select(.pull_request | not)) | map(
+      ([.labels[].name]) as $l
+      | select(($l | index("in-progress")) | not)
+      | select(any($l[]; startswith("wayfinder:") or startswith("planning:")) | not)
+      | {n: .number, created: .created_at, ms: (.milestone.title // "-"),
+         p: ([$l[] | select(test("^P[0-3]$"))] | sort | .[0] // "P9"),
+         by: ([(.body // "") | scan("(?im)^[ \\t]*[-*]?[ \\t]*blocked by[ \\t]+((?:#\\d+(?:[ \\t]*(?:,|and)[ \\t]*)?)+)") | .[0] | scan("#(\\d+)") | .[0] | tonumber] | map(select(. as $x | $open | index($x)))),
+         dep: (.issue_dependencies_summary.blocked_by // 0),
+         sub: ((.sub_issues_summary.total // 0) - (.sub_issues_summary.completed // 0))})
+    | sort_by(.p, .created)
+    | .[] | "#\(.n) \(.p) ms=\(.ms) " + (if (.by | length) > 0 or .dep > 0 or .sub > 0 then "BLOCKED by=\(.by) dep=\(.dep) sub=\(.sub)" else "ready" end)'
+  ```
+
+  One line per candidate, in Queue order (below): `#<n> <priority>
+  ms=<milestone title or -> ready|BLOCKED ...`. Apply Queue scope to the
+  `ms=` field, keeping `-` (no milestone) in every milestone scope. The
+  listing already drops `in-progress` issues (GitHub has no started state,
+  so the label stands in for one; see "Where a label is weaker than a
+  field" below) and the reserved planning namespace, and marks an issue
+  `BLOCKED` by every rule under **Blocking** below. `--paginate` is not
+  optional: the endpoint pages at 100, and a Queue longer than one page
+  would lose everything past it with no error. Treat the result as a set of
+  candidates to confirm, not as fact: the listing lags label writes, so
+  the first `ready` candidate is re-checked before it is picked (see the
+  last rule of "Where a label is weaker than a field").
 - **Queue order**: the `P0`–`P3` labels, highest first — **`P0` (Urgent) >
   `P1` (High) > `P2` (Medium) > `P3` (Low) > no priority label** — ties
-  broken by the oldest `createdAt`. Both the labels and `createdAt` come
-  back on the same listing call, so ordering costs no extra call.
+  broken by the oldest `created_at`. The Queue listing above sorts by
+  exactly this, so ordering costs no extra call.
 - **State: started**: `gh issue edit <n> -R pedrosousa13/factory --add-label
   in-progress --add-assignee @me` — one call, which is what makes pickup
   atomic. GitHub issues have only `OPEN` and `CLOSED`, so `in-progress` is
@@ -78,26 +97,27 @@ bullet per row. A `/factory` Loop Session needs every one of them.
   Removing `in-progress` is the unstarted half of the Park and is not
   optional — an issue left carrying it never re-enters the Queue even once
   it is re-labeled `ready-for-agent`.
-- **Blocking**: GitHub's native **sub-issues**. Link one with `gh issue
-  edit <parent> -R pedrosousa13/factory --add-sub-issue <child>`; read them back with
-  `gh issue view <n> -R pedrosousa13/factory --json subIssues,subIssuesSummary`:
+- **Blocking**: an issue is blocked while any of these three still holds.
+  The Queue listing above checks all three in one call.
+  1. **Native issue dependencies**, GitHub's own blocked-by links. Add one
+     with `gh issue edit <blocked> -R pedrosousa13/factory --add-blocked-by <blocker>`
+     (`gh` 2.94+). `issue_dependencies_summary.blocked_by` counts the open
+     blockers; 0 means none.
+  2. **Sub-issues**. Link one with `gh issue edit <parent> -R pedrosousa13/factory
+     --add-sub-issue <child>`. **Direction matters.** A sub-issue is a
+     *child* of its parent, and the child **blocks** the parent: an issue
+     is blocked while any of its sub-issues is still open
+     (`completed < total` in its sub-issues summary).
+  3. **A `Blocked by #N` line in the body**, the form `/to-tickets` writes
+     for issues filed from a plan: an open issue that such a line names
+     blocks this one.
 
-  ```json
-  {"subIssues":{"nodes":[{"number":2,"state":"OPEN","title":"...",
-                          "url":"..."}],
-                "totalCount":1},
-   "subIssuesSummary":{"completed":0,"percentCompleted":0,"total":1}}
-  ```
-
-  **Direction matters.** A sub-issue is a *child* of its parent, and the
-  child **blocks** the parent: an issue is blocked while any of its
-  sub-issues is still `OPEN`. Equivalently, `subIssuesSummary.completed <
-  subIssuesSummary.total` means blocked. Issues filed from a plan also
-  carry a `Blocked by #N` line in the body, the form `/to-tickets` writes;
-  where that line is present, an open issue it names blocks this one too.
-  `gh issue list` returns neither, so each candidate needs its own `gh
-  issue view` — check them one at a time, in Queue order, and stop at the
-  first unblocked one.
+  For one issue, `gh issue view <n> -R pedrosousa13/factory --json
+  state,labels,body,subIssuesSummary,blockedBy` answers all three: open
+  `blockedBy` nodes, `subIssuesSummary.completed < subIssuesSummary.total`,
+  or a `Blocked by #N` line naming an open issue. On `gh` older than 2.94,
+  drop `blockedBy` and read `issue_dependencies_summary.blocked_by` from
+  `gh api repos/pedrosousa13/factory/issues/<n>` instead.
 - **Milestone**: a GitHub **milestone** on the issue, not a label. Create
   one with `gh api repos/pedrosousa13/factory/milestones -f title=... -f
   description=...`; list a repo's milestones with `gh api --paginate
@@ -129,8 +149,8 @@ bullet per row. A `/factory` Loop Session needs every one of them.
   Drop `--milestone` entirely for an unscoped call. Every open issue,
   unfiltered by label, unlike Queue listing above. Full ticket facts per
   issue: `state` derived as under **Milestone issue counts** above,
-  `blockedBy` from the same sub-issue and body check as **Blocking**
-  above, `claimedBy` from `assignees`.
+  `blockedBy` from the same checks as **Blocking** above, `claimedBy`
+  from `assignees`.
 - **Read an issue**: `gh issue view <n> -R pedrosousa13/factory --json
   title,body,labels,milestone,state,stateReason,comments` — one call.
   `comments` is a valid `--json` field and returns each comment's author,
@@ -140,6 +160,19 @@ bullet per row. A `/factory` Loop Session needs every one of them.
   needs only the `--json` call.
 - **Comment**: `gh issue comment <n> -R pedrosousa13/factory --body "..."`. Body as
   Markdown; use a heredoc so newlines stay literal.
+- **Answered Parks**: one call reports, for every open `needs-info` issue,
+  whether a maintainer comment is newer than its Parked question — a
+  maintainer comment being one that does not open with the AI disclaimer:
+
+  ```sh
+  gh issue list -R pedrosousa13/factory --state open --label needs-info --limit 500 --json number,comments --jq '.[]
+    | (.comments | map(select(.body | startswith("> *This was generated by AI"))) | last | .createdAt) as $asked
+    | "#\(.number) " + (if $asked == null then "no-parked-question"
+        elif any(.comments[]; (.body | startswith("> *This was generated by AI") | not) and .createdAt > $asked) then "ANSWERED"
+        else "waiting" end)'
+  ```
+
+  Read in full (**Read an issue**) only the `ANSWERED` ones.
 - **Branch name**: GitHub supplies none, so it is a convention this repo
   derives: `<user>/issue-<number>-<slug>`, where `<user>` is the
   maintainer's GitHub login and `<slug>` is the issue title lowercased,
@@ -230,9 +263,10 @@ state still behave the same.
   listing for about a minute after that label was removed. `gh issue view`
   on the same issue was correct immediately, every time. Rule: **the
   listing is a hint; the per-candidate `gh issue view` is the authority.**
-  Queue selection already confirms each candidate individually for the
-  blocker check — that same confirmation must also re-check that the
-  candidate still carries `ready-for-agent`, still lacks `in-progress`, and
-  is still open, and skip it otherwise. Without that re-check, a Loop
-  Session that Parks an issue and immediately re-runs Queue selection
-  re-picks the issue it just Parked, Parks it again, and loops forever.
+  Walk the listing's `ready` candidates in order and, before picking one,
+  confirm it with the single-issue view under **Blocking** above: still
+  open, still carrying `ready-for-agent`, still lacking `in-progress`, and
+  still unblocked. A candidate that fails is skipped for the next `ready`
+  one. Without that re-check, a Loop Session that Parks an issue and
+  immediately re-runs Queue selection re-picks the issue it just Parked,
+  Parks it again, and loops forever.
