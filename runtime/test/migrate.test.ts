@@ -55,7 +55,7 @@ How the loop talks to this tracker.
 
 // ───── pendingSteps
 
-test("pendingSteps returns v1-to-v2 AND v2-to-v3 when the repo is at v1 — one combined chain, not just the first step", () => {
+test("pendingSteps returns every step when the repo is at v1 — one combined chain, not just the first step", () => {
   // Every step target is literal (2.0.0, 3.0.0, 3.1.0), a fixed historical
   // fact — not STAMP_VERSION, even though STAMP_VERSION happens to equal the
   // last one today.

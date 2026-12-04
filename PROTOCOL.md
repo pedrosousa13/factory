@@ -111,7 +111,7 @@ question `/factory` never asks.
 | --- | --- |
 | A Preflight failure (tooling, auth, a missing skill) | Report every failure with its fix, and stop. The session cannot install tools or log in for the maintainer. |
 | Unstamped (the stamp check above) | Run `/factory-adopt` in this session (`skills/factory-adopt/SKILL.md`), then re-run the checks. |
-| Stamp older than the plugin (legacy v1, or v2 below `STAMP_VERSION`) | Run `/factory-migrate` in this session (`skills/factory-migrate/SKILL.md`), then re-run the checks. |
+| Stamp older than the plugin (legacy v1, or any `stampVersion` below `STAMP_VERSION`) | Run `/factory-migrate` in this session (`skills/factory-migrate/SKILL.md`), then re-run the checks. |
 | Stamp newer than the plugin | Stop: "update the Factory plugin." |
 | Stamped and current | Session start, then the loop. |
 

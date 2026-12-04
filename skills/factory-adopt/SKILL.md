@@ -12,7 +12,8 @@ placeholders, same voice — but every step is "create if missing, merge if
 present, never clobber," because this repo may already have history,
 opinions, and issues of its own.
 
-**Read `${CLAUDE_PLUGIN_ROOT}/PROTOCOL.md`'s "The stamp" table and
+**Read `${CLAUDE_PLUGIN_ROOT}/protocol/conventions.md` ("The stamp" table,
+and the Milestones and Security sweeps conventions the sweep applies) and
 `${CLAUDE_PLUGIN_ROOT}/templates/README.md` in full before doing anything else**,
 same as `/factory-new`. `${CLAUDE_PLUGIN_ROOT}/templates/stamp/` is the single source of stamp
 content here too — you fill in its placeholders and write the result, you

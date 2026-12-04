@@ -12,6 +12,8 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 function markdownFiles(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(join(ROOT, dir))) {
+    // docs/specs holds dated design records that quote the protocol as it
+    // stood when each was written; they are history, not live pointers.
     if (name === ".git" || name === "node_modules" || name === "specs") continue;
     const p = join(dir, name);
     if (statSync(join(ROOT, p)).isDirectory()) out.push(...markdownFiles(p));

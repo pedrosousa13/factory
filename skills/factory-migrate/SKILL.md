@@ -1,16 +1,17 @@
 ---
 name: factory-migrate
-description: Carry a repo already stamped for the Factory loop — a legacy v1 stamp, or a v2 stamp older than the plugin's current version — to the plugin's current `stampVersion`, per `PROTOCOL.md`'s "## Migration" section. Detects the stamp without changing anything, builds one combined plan for every pending step (the v1-to-v2 step detects the issue tracker from the legacy adapter doc's H1 and offers it for one-tap confirmation, then asks merge policy and attack surface fresh with a researched recommendation but no silent default; the v2-to-v3 step renames CONTEXT.md to GLOSSARY.md, substitutes the name in the stamp docs, asks nothing, and blocks on a glossary conflict or a multi-context repo; the v3-to-v3.1 step replaces an unedited GitHub adapter document with the new template and asks nothing), shows one diff — every drifted template-mapped file, the adapter document among them, plus the `config.json` it will write (a v1 repo gets the four stamp fields; a 2.0.0 repo keeps its config with only `stampVersion` bumped) — for one approval, then writes the documents first and `config.json` last, and verifies them against disk with a full preflight run. Use when the user runs /factory-migrate inside a repo whose stamp is legacy v1 or an older v2 version.
+description: Carry a repo already stamped for the Factory loop — a legacy v1 stamp, or a stamp older than the plugin's current version — to the plugin's current `stampVersion`, per `PROTOCOL.md`'s "## Migration" section. Detects the stamp without changing anything, builds one combined plan for every pending step (the v1-to-v2 step detects the issue tracker from the legacy adapter doc's H1 and offers it for one-tap confirmation, then asks merge policy and attack surface fresh with a researched recommendation but no silent default; the v2-to-v3 step renames CONTEXT.md to GLOSSARY.md, substitutes the name in the stamp docs, asks nothing, and blocks on a glossary conflict or a multi-context repo; the v3-to-v3.1 step replaces an unedited GitHub adapter document with the new template and asks nothing), shows one diff — every drifted template-mapped file, the adapter document among them, plus the `config.json` it will write (a v1 repo gets the four stamp fields; a 2.0.0 repo keeps its config with only `stampVersion` bumped) — for one approval, then writes the documents first and `config.json` last, and verifies them against disk with a full preflight run. Use when the user runs /factory-migrate inside a repo whose stamp is legacy v1 or older than the plugin's current version.
 ---
 
 # /factory-migrate — carry a stamped repo to the current version
 
 This skill performs Migration: it carries a repo already stamped for the
-Factory loop — a legacy v1 stamp, or a v2 stamp older than the plugin's
+Factory loop — a legacy v1 stamp, or a stamp older than the plugin's
 current version — to the plugin's current `stampVersion`.
 
-**Read `${CLAUDE_PLUGIN_ROOT}/PROTOCOL.md`'s "## Migration" section in
-full before doing anything else.** It is the spec
+**Read `${CLAUDE_PLUGIN_ROOT}/PROTOCOL.md`'s "## Migration" section — now in
+`${CLAUDE_PLUGIN_ROOT}/protocol/migration.md` — in full before doing anything
+else.** It is the spec
 this skill executes; the sentences below point at it rather than restate
 it. `${CLAUDE_PLUGIN_ROOT}/runtime/src/stamp.ts`, `sections.ts`, and
 `migrate.ts` are that spec's executable form — this skill never runs them
@@ -24,7 +25,7 @@ researched recommendation first.
 
 **When to use this skill.** Follow the routing rule in `PROTOCOL.md`'s
 "## Invocation: what `/factory` does next".
-A repo whose stamp is legacy v1, or a v2 stamp older than the plugin's
+A repo whose stamp is legacy v1, or a stamp older than the plugin's
 current version, belongs here. A repo with no stamp at all is not this
 skill's job — `/factory-adopt` derives a stamp for the first time. If
 Detect, below, finds an unstamped repo, tell the maintainer to run

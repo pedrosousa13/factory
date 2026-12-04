@@ -8,7 +8,8 @@ description: Bootstrap a brand-new Factory Project end-to-end — repo under ~/a
 You are bootstrapping a new Factory Project. The conventions you are stamping
 are specified elsewhere, not here:
 
-**Read `${CLAUDE_PLUGIN_ROOT}/PROTOCOL.md`'s "The stamp" table and
+**Read `${CLAUDE_PLUGIN_ROOT}/protocol/conventions.md` ("The stamp" table,
+and the Milestones and Security sweeps conventions this skill applies) and
 `${CLAUDE_PLUGIN_ROOT}/templates/README.md` in full before doing anything else.**
 `${CLAUDE_PLUGIN_ROOT}/templates/stamp/` is the single source of stamp content. You fill in its
 placeholders and write the result — you never hand-write AGENTS.md,

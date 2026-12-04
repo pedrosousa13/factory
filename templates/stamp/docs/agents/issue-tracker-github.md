@@ -48,24 +48,31 @@ bullet per row. A `/factory` Loop Session needs every one of them.
   view is needed to walk the Queue:
 
   ```sh
-  open=$(gh api --paginate "repos/{{REPO}}/issues?state=open&per_page=100" --jq '.[].number' | jq -s .)
+  open=$(gh api --paginate "repos/{{REPO}}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | .number' | jq -s .)
   gh api --paginate "repos/{{REPO}}/issues?state=open&labels=ready-for-agent&per_page=100" | jq -s -r --argjson open "$open" '
+    def blockers: reduce ((. // "") | split("\n"))[] as $line ({in: false, refs: []};
+      if ($line | test("^\\s*#{1,6}\\s*blocked by\\s*:?\\s*$"; "i")) then .in = true
+      elif ($line | test("^\\s*#{1,6}\\s")) then .in = false
+      elif ($line | test("blocked by[*:\\s]*#\\d"; "i")) then .refs += [$line | capture("(?i)blocked by[*:\\s]*(?<l>(#\\d+[\\s,]*(and\\s+)?)+)").l | scan("#(\\d+)") | .[0] | tonumber]
+      elif .in and ($line | test("^\\s*([-*]\\s*)?#\\d|\\(#\\d+\\)\\s*$")) then .refs += [$line | scan("^\\s*(?:[-*]\\s*)?((?:#\\d+[\\s,]*(?:and\\s+)?)+)|\\(#(\\d+)\\)\\s*$") | map(select(. != null)) | .[0] | scan("#?(\\d+)") | .[0] | tonumber]
+      else . end) | .refs;
     add | map(select(.pull_request | not)) | map(
       ([.labels[].name]) as $l
       | select(($l | index("in-progress")) | not)
       | select(any($l[]; startswith("wayfinder:") or startswith("planning:")) | not)
       | {n: .number, created: .created_at, ms: (.milestone.title // "-"),
          p: ([$l[] | select(test("^P[0-3]$"))] | sort | .[0] // "P9"),
-         by: ([(.body // "") | scan("(?im)^[ \\t]*[-*]?[ \\t]*blocked by[ \\t]+((?:#\\d+(?:[ \\t]*(?:,|and)[ \\t]*)?)+)") | .[0] | scan("#(\\d+)") | .[0] | tonumber] | map(select(. as $x | $open | index($x)))),
+         by: (.body | blockers | map(select(. as $x | $open | index($x)))),
          dep: (.issue_dependencies_summary.blocked_by // 0),
          sub: ((.sub_issues_summary.total // 0) - (.sub_issues_summary.completed // 0))})
     | sort_by(.p, .created)
-    | .[] | "#\(.n) \(.p) ms=\(.ms) " + (if (.by | length) > 0 or .dep > 0 or .sub > 0 then "BLOCKED by=\(.by) dep=\(.dep) sub=\(.sub)" else "ready" end)'
+    | .[] | "#\(.n) \(.p) " + (if (.by | length) > 0 or .dep > 0 or .sub > 0 then "BLOCKED by=\(.by) dep=\(.dep) sub=\(.sub)" else "ready" end) + " ms=\(.ms)"'
   ```
 
   One line per candidate, in Queue order (below): `#<n> <priority>
-  ms=<milestone title or -> ready|BLOCKED ...`. Apply Queue scope to the
-  `ms=` field, keeping `-` (no milestone) in every milestone scope. The
+  ready|BLOCKED ... ms=<milestone title, or - for none>`; the title is
+  everything after `ms=`, spaces included. Apply Queue scope to it,
+  keeping `-` (no milestone) in every milestone scope. The
   listing already drops `in-progress` issues (GitHub has no started state,
   so the label stands in for one; see "Where a label is weaker than a
   field" below) and the reserved planning namespace, and marks an issue
@@ -108,14 +115,18 @@ bullet per row. A `/factory` Loop Session needs every one of them.
      *child* of its parent, and the child **blocks** the parent: an issue
      is blocked while any of its sub-issues is still open
      (`completed < total` in its sub-issues summary).
-  3. **A `Blocked by #N` line in the body**, the form `/to-tickets` writes
-     for issues filed from a plan: an open issue that such a line names
-     blocks this one.
+  3. **A blocker named in the body**, the forms `/to-tickets` writes for
+     issues filed from a plan: a `Blocked by #N` / `**Blocked by:** #N`
+     line, or an item of a `## Blocked by` section (up to the next
+     heading) that names one. An open issue named that way blocks this
+     one. The listing reads only list items that start with `#N` or end
+     with `(#N)`; the re-check before pickup reads the section itself, so
+     a blocker written in prose is still caught there.
 
   For one issue, `gh issue view <n> -R {{REPO}} --json
   state,labels,body,subIssuesSummary,blockedBy` answers all three: open
   `blockedBy` nodes, `subIssuesSummary.completed < subIssuesSummary.total`,
-  or a `Blocked by #N` line naming an open issue. On `gh` older than 2.94,
+  or a body blocker (rule 3) naming an open issue. On `gh` older than 2.94,
   drop `blockedBy` and read `issue_dependencies_summary.blocked_by` from
   `gh api repos/{{REPO}}/issues/<n>` instead.
 - **Milestone**: a GitHub **milestone** on the issue, not a label. Create

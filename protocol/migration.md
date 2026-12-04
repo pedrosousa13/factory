@@ -8,12 +8,13 @@ so a Loop Session reads it only when it needs it: when routing into
 ## Migration
 
 Migration carries a repo from an old `stampVersion` — including the legacy v1 stamp
-detected above — to the plugin's current one.
+detected by the stamp check in `PROTOCOL.md`'s "Prerequisites: a stamped Project
+repo" — to the plugin's current one.
 
 **What ships today.** The plugin computes a migration. It detects the stamp, builds the
 step chain, diffs the adapter document against its template, and renders the new
 `config.json`. `/factory-migrate` is the entry point: it applies that result on a repo
-whose stamp is legacy v1 or an older v2 version. A repo with no stamp at all is not
+whose stamp is legacy v1 or older than the plugin's current version. A repo with no stamp at all is not
 `/factory-migrate`'s job. Run `/factory-adopt` there instead. It is safe to re-run and it
 uses the same section rules.
 

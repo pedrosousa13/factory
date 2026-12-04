@@ -33,7 +33,7 @@ surface that to the maintainer and stop there for this axis, rather than
 skipping it silently or inventing milestone names: naming milestones is a
 maintainer decision, made once, outside any sweep or issue-creation step.
 Category and state labeling proceeds regardless. This mirrors Queue scope's
-own "no milestones" case above, and doesn't contradict it: the invariant is
+own "no milestones" case (`PROTOCOL.md`, Queue selection), and doesn't contradict it: the invariant is
 the goal state a Project grows into, not a precondition Queue scoping
 already requires — Queue scoping already works with milestones only
 partially applied.
@@ -170,7 +170,7 @@ stamping skill fills their placeholders rather than hand-writing conventions.
 | Piece | Convention |
 | --- | --- |
 | Repo | `~/apps/<name>`, private GitHub remote over SSH |
-| Issue tracker | One tracker per repo, satisfying the tracker contract above, documented in `docs/agents/issue-tracker.md` |
+| Issue tracker | One tracker per repo, satisfying the tracker contract (`protocol/tracker-contract.md`), documented in `docs/agents/issue-tracker.md` |
 | Labels | Tracker-dependent: 5 triage states + 3 categories, plus started-state and priority where fields are missing |
 | Milestones | Every open issue carries exactly one, a third axis alongside category and state — see "## Milestones" |
 | Agent docs | `AGENTS.md` + `docs/agents/` (issue-tracker, triage-labels, domain) |
